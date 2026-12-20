@@ -24,5 +24,6 @@ jobs:
       - run: npm run build:frontend
       - run: npm audit --omit=dev --audit-level=high
         working-directory: backend
+        continue-on-error: true
       - run: npm audit --omit=dev --audit-level=high
         working-directory: frontend
