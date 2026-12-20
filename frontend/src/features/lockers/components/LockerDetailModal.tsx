@@ -98,6 +98,11 @@ export function LockerDetailModal({
   const [copiedKey, setCopiedKey] = useState(false);
   const [sensitiveRevealed, setSensitiveRevealed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   // Confirmation dialogs
   const [confirmVacantOpen, setConfirmVacantOpen] = useState(false);
@@ -428,25 +433,6 @@ export function LockerDetailModal({
         className={`flex max-h-[94dvh] w-full max-w-2xl ${isOccupied ? 'sm:max-w-6xl' : 'sm:max-w-3xl'} flex-col overflow-hidden bg-white shadow-2xl rounded-2xl sm:rounded-3xl border border-slate-200 my-auto animate-in zoom-in-95 duration-150`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Toast Alert Inside Modal */}
-        {notice && (
-          <div
-            role="status"
-            className="bg-emerald-50 border-b border-emerald-200 p-3 px-5 text-xs font-semibold text-emerald-800 flex items-center justify-between"
-          >
-            <span className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              {notice}
-            </span>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
 
         {isOccupied ? <div className="shrink-0 bg-white px-5 pb-3 pt-5 sm:px-8 sm:pt-7">
           <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 id="locker-dossier-title" aria-label={`Locker #${locker.lockerNumber}`} className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Locker {locker.lockerNumber}</h2>
@@ -1338,5 +1324,28 @@ export function LockerDetailModal({
     </div>
   );
 
-  return createPortal(modalContent, document.body);
+  return createPortal(
+    <>
+      {modalContent}
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-5 right-5 z-[160] flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 shadow-xl"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss notification"
+            className="ml-1 rounded-lg p-0.5 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-950 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </>,
+    document.body
+  );
 }
