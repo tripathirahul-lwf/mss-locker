@@ -81,6 +81,7 @@ export function LockerDetailModal({
   const canViewPayments = usePermission('payments.view');
   const canViewIdNumber = usePermission('customers.view_sensitive');
   const canViewAllocations = usePermission('allocations.view');
+  const canUpdateAllocations = usePermission('allocations.update');
   const canViewInvoices = usePermission('renewals.view');
   const canViewKyc = usePermission('customers.kyc.view');
   const canViewRefunds = usePermission('refunds.view');
@@ -896,6 +897,20 @@ export function LockerDetailModal({
                 onRenew={() => setRenewingAllocation(currentAlloc)} onKyc={() => setActiveTab(value => value === 'kyc' ? 'details' : 'kyc')} onCloseLocker={() => setClosureOpen(true)}
                 onPay={setRecordingPaymentInvoiceId} onInvoice={setViewingInvoice} onRetry={() => void retryInvoices()} onRetryReceipts={() => void retryPayments()}
                 controlsDisabled={inlineEdit || editSaving || kycBusy}
+                canUpdateRenewal={canUpdateAllocations}
+                onUpdateRenewalDate={async (newDate) => {
+                  await allocationApi.updateAllocation(currentAlloc._id, { nextRenewalDueDate: newDate });
+                  await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: ['locker-allocations', locker._id] }),
+                    queryClient.invalidateQueries({ queryKey: ['lockers'] }),
+                    queryClient.invalidateQueries({ queryKey: ['locker', locker._id] }),
+                    queryClient.invalidateQueries({ queryKey: ['locker-stats'] }),
+                    queryClient.invalidateQueries({ queryKey: ['allocations'] }),
+                    queryClient.invalidateQueries({ queryKey: ['renewals'] }),
+                    queryClient.invalidateQueries({ queryKey: ['renewal-stats'] }),
+                  ]);
+                  setNotice('Next renewal date updated.');
+                }}
 
                 secondary={<div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-600">
                   {canViewInvoices && <button type="button" onClick={() => { setActiveTab('details'); requestAnimationFrame(() => dialogRef.current?.querySelector('[aria-label="Bill and receipt history"]')?.scrollIntoView({block: 'start', behavior: 'smooth'})); }} className="underline">Invoices</button>}

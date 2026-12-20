@@ -1,5 +1,5 @@
-import { ReactNode } from 'react';
-import { CreditCard,FileText,Receipt,RotateCw,ShieldCheck,Undo2,Loader2 } from 'lucide-react';
+import { ReactNode, useState } from 'react';
+import { Check,CreditCard,Edit3,FileText,Receipt,RotateCw,ShieldCheck,Undo2,Loader2,X } from 'lucide-react';
 import { LockerAllocation } from '../../allocations/types';
 import { LockerInvoice } from '../../renewals/types';
 import { Payment } from '../../payments/types';
@@ -67,9 +67,15 @@ interface Props {
   secondary: ReactNode;
   workspace?: ReactNode;
   controlsDisabled?: boolean;
+  canUpdateRenewal?: boolean;
+  onUpdateRenewalDate?: (newDate: string) => Promise<void>;
 }
 export function OccupiedLockerSummary(props: Props) {
   const a = props.allocation;
+  const [editingRenewal, setEditingRenewal] = useState(false);
+  const [renewalDraft, setRenewalDraft] = useState('');
+  const [renewalSaving, setRenewalSaving] = useState(false);
+  const [renewalError, setRenewalError] = useState('');
   const invoices = props.invoices.filter(invoice => referenceId(invoice.allocationId) === a?._id);
   const invoiceIds = new Set(invoices.map(invoice => invoice._id));
   const payments = (props.receiptState === 'ready' ? props.payments : []).filter(payment => referenceId(payment.allocationId) === a?._id && (props.historyState !== 'ready' || !referenceId(payment.invoiceId) || invoiceIds.has(referenceId(payment.invoiceId)!)));
@@ -84,7 +90,89 @@ export function OccupiedLockerSummary(props: Props) {
       {card('Phone', a?.customerId?.phone || 'Not recorded')}
       {card('ID', props.identity, props.identityControl)}
       {card('Opening date', ledgerDate(a?.startDate))}
-      {card('Next renewal', ledgerDate(a?.nextRenewalDueDate), coverageVerified ? `Paid up to: ${ledgerDate(a?.paidThroughDate)}` : a?.paidThroughDate ? `Recorded paid through: ${ledgerDate(a?.paidThroughDate)}. Coverage needs review.` : 'No confirmed rent payment for this period')}
+      <div className="min-w-0 rounded-2xl bg-slate-100 p-4 sm:p-5">
+        <dt className="flex items-center justify-between gap-2 text-sm text-slate-600">
+          <span>Next renewal</span>
+          {props.canUpdateRenewal && props.onUpdateRenewalDate && a && !editingRenewal && (
+            <button
+              type="button"
+              onClick={() => {
+                setRenewalDraft(calendarDay(a.nextRenewalDueDate) || '');
+                setRenewalError('');
+                setEditingRenewal(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100/80 transition cursor-pointer"
+              title="Edit next renewal date"
+              aria-label="Edit next renewal date"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              <span>Edit</span>
+            </button>
+          )}
+        </dt>
+        {editingRenewal ? (
+          <dd className="mt-1.5 space-y-2">
+            <input
+              type="date"
+              aria-label="Next renewal date"
+              value={renewalDraft}
+              min={calendarDay(a?.startDate) || undefined}
+              disabled={renewalSaving}
+              onChange={(e) => {
+                setRenewalDraft(e.target.value);
+                setRenewalError('');
+              }}
+              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+            />
+            {renewalError && <p className="text-xs font-medium text-rose-700">{renewalError}</p>}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={renewalSaving || !renewalDraft}
+                onClick={async () => {
+                  if (!props.onUpdateRenewalDate || !renewalDraft) return;
+                  const startDay = calendarDay(a?.startDate);
+                  if (startDay && renewalDraft <= startDay) {
+                    setRenewalError('Must be after opening date.');
+                    return;
+                  }
+                  setRenewalSaving(true);
+                  setRenewalError('');
+                  try {
+                    await props.onUpdateRenewalDate(renewalDraft);
+                    setEditingRenewal(false);
+                  } catch (err: any) {
+                    setRenewalError(err?.response?.data?.message || err?.message || 'Could not update renewal date.');
+                  } finally {
+                    setRenewalSaving(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+              >
+                {renewalSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                <span>Save</span>
+              </button>
+              <button
+                type="button"
+                disabled={renewalSaving}
+                onClick={() => {
+                  setEditingRenewal(false);
+                  setRenewalError('');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+                <span>Cancel</span>
+              </button>
+            </div>
+          </dd>
+        ) : (
+          <>
+            <dd className="mt-1 break-words text-base font-semibold leading-relaxed text-slate-950">{ledgerDate(a?.nextRenewalDueDate)}</dd>
+            <div className="mt-1 text-xs text-slate-600">{coverageVerified ? `Paid up to: ${ledgerDate(a?.paidThroughDate)}` : a?.paidThroughDate ? `Recorded paid through: ${ledgerDate(a?.paidThroughDate)}. Coverage needs review.` : 'No confirmed rent payment for this period'}</div>
+          </>
+        )}
+      </div>
       {card('Annual rent (before GST)', Number.isFinite(props.annualRent) && props.annualRent! >= 0 ? money(Math.round(props.annualRent! / 1.18 * 100) / 100) : 'Not recorded', Number.isFinite(props.annualRent) && props.annualRent! >= 0 ? `Including GST: ${money(props.annualRent!)}` : 'Agreement tariff needs review')}
       {card('Security deposit', props.deposit, props.depositNote || 'Deposit held (recorded)')}
     </dl>

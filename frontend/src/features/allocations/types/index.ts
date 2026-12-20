@@ -92,6 +92,7 @@ export interface UpdateAllocationInput {
   remarks?: string;
   billingCycle?: BillingCycle;
   endDate?: string;
+  nextRenewalDueDate?: string;
   expectedUpdatedAt?: string;
 }
 

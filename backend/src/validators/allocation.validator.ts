@@ -32,6 +32,7 @@ export const updateAllocationSchema = z.object({
   remarks: z.string().max(1000).optional(),
   billingCycle: z.nativeEnum(BILLING_CYCLE).optional(),
   endDate: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
+  nextRenewalDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid YYYY-MM-DD date').optional(),
   expectedUpdatedAt: z.string().or(z.date()).optional(),
 });
 

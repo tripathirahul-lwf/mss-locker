@@ -474,6 +474,23 @@ export class LockerAllocationService {
     }
 
     if (input.remarks !== undefined) allocation.remarks = input.remarks;
+    if (input.nextRenewalDueDate !== undefined) {
+      const nextDue = new Date(input.nextRenewalDueDate + 'T00:00:00Z');
+      if (!Number.isFinite(nextDue.getTime()) || nextDue.toISOString().slice(0, 10) !== input.nextRenewalDueDate) {
+        throw new AppHttpError('Enter a valid next renewal date.', 400);
+      }
+      if (allocation.startDate) {
+        const startDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(allocation.startDate));
+        if (input.nextRenewalDueDate <= startDay) {
+          throw new AppHttpError('Next renewal date must be after the opening date.', 400);
+        }
+      }
+      const periodEnd = new Date(nextDue);
+      periodEnd.setUTCDate(periodEnd.getUTCDate() - 1);
+      allocation.nextRenewalDueDate = nextDue;
+      allocation.endDate = periodEnd;
+      allocation.paidThroughDate = periodEnd;
+    }
     if (input.billingCycle !== undefined) {
       allocation.billingCycle = input.billingCycle;
       if (!input.endDate && allocation.startDate) {
